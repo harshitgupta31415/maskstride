@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maskstride — Segmentation mask overlap in Blood</title>
+<meta name="description" content="Compute pairwise IoU and Dice for segmentation masks in Blood. Try the live WebAssembly demo and explore reproducible CPU benchmarks.">
+<meta name="theme-color" content="#0c0b11">
+<meta property="og:title" content="Maskstride by Bloodstride Labs">
+<meta property="og:description" content="Move a mask, measure the overlap and inspect CPU benchmarks against five existing alternatives.">
+<meta property="og:image" content="https://maskstride.vercel.app/logo.png"><link rel="canonical" href="https://maskstride.vercel.app/">
+<meta property="og:type" content="website">
+<link rel="icon" href="./icon.png"><link rel="preload" href="./space.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./brand.css">
+<script defer src="./github-stars.js"></script>
+<link rel="stylesheet" href="./family.css"><script defer src="./family.js"></script>
+</head>
+<body data-view="mask">
+<div class="family" role="navigation" aria-label="Bloodstride projects">
+<a href="https://bloodstride-labs.vercel.app/"><svg aria-hidden="true" viewBox="0 0 20 26"><path fill="#ff4d37" d="M10 0C8 6 1 11 1 17a9 9 0 0018 0C19 11 12 6 10 0Z"/><path fill="#8a0c1c" d="M10 9v15c9-2 8-8 0-15Z"/></svg>Bloodstride Labs</a>
+<a href="https://bloodstride-labs.vercel.app/#measurements">Compare</a><a href="https://bloodstride-labs.vercel.app/contribute">Contribute</a>
+<select aria-label="Switch project"><option value="https://bloodstride-labs.vercel.app/#projects">All projects</option><option value="https://maskstride.vercel.app/" selected>Maskstride</option><option value="https://framegate.vercel.app/" >Framegate</option><option value="https://windowjoin.vercel.app/" >Windowjoin</option><option value="https://pulse-asgi.vercel.app/" >Pulse ASGI</option><option value="https://bloodstride-labs.vercel.app/runmask" >Runmask</option><option value="https://bloodstride-labs.vercel.app/peakstride" >Peakstride</option><option value="https://bloodstride-labs.vercel.app/bloodframe" >Bloodframe</option></select></div>
+<header><div class="wrap bar">
+<a class="brand" href="#"><img src="./logo.png" alt="" width="40" height="40">Maskstride</a>
+<nav><a href="#vision">Try it</a><a href="#bench">Benchmarks</a><a href="#start">Get started</a>
+<a class="github-star" data-star-repo="Bloodstride-Labs/maskstride" href="https://github.com/Bloodstride-Labs/maskstride" aria-label="Star maskstride on GitHub" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 18l-6.2 3.1L7 14.2 2 9.3l6.9-1Z"/></svg>Star<small class="star-extra">on GitHub</small><span class="star-count" hidden></span></a></nav>
+</div></header>
+<main>
+<div class="top"><div class="wrap"><div class="pitch">
+<p class="tag"><i></i> Bloodstride Labs &nbsp; / &nbsp; v0.3.0</p>
+<h1>Mask overlap,<br><em>pixel by pixel.</em></h1>
+<p class="lead">Trace contours in photos and video. Locate objects, clean masks and measure overlap in Python or your browser.</p>
+<p class="fine"><a href="https://github.com/Bloodstride-Labs/maskstride/releases/tag/v0.3.0">Download 0.3.0 ↗</a> &nbsp; / &nbsp; <a href="#bench">See benchmarks ↓</a></p>
+<div class="switch"><button aria-pressed="true" data-install="pip">pip</button><button aria-pressed="false" data-install="npm">npm</button><button aria-pressed="false" data-install="win">Windows</button><button aria-pressed="false" data-install="linux">Linux</button><button aria-pressed="false" data-install="git">Source</button></div>
+<div class="command"><code id="install"></code><button id="clip" aria-label="Copy installation command">Copy</button></div>
+<p class="fine"><span id="support">CPython 3.11+ · x86-64-v3</span> &nbsp; / &nbsp; <a href="#vision">Try your own media ↓</a></p>
+</div><canvas id="flare" aria-hidden="true"></canvas><button type="button" id="motion" aria-label="Pause motion">Ⅱ Pause motion</button></div></div>
+<div class="wrap">
+<section id="vision" class="slice">
+<div class="tag">01 &nbsp; / &nbsp; Image lab</div><h2>Trace objects frame by frame.</h2>
+<p class="detail">Choose a photo or video, try the sample, or start a camera preview. Blood cleans the mask, labels connected regions and traces their edges locally. No media is uploaded.</p>
+<div class="photoLab">
+<div class="photos">
+<figure><figcaption id="photoName">Input</figcaption><canvas id="sourceImage" width="640" height="400" aria-label="Source photograph"></canvas></figure>
+<figure><figcaption id="maskTitle">Binary mask</figcaption><canvas id="outputMask" width="640" height="400" aria-label="Computed foreground mask"></canvas></figure>
+</div>
+<fieldset id="labControls" disabled>
+<legend>Segmentation settings</legend>
+<div class="photoControls sources">
+<label class="pick">Choose video<input type="file" id="pickVideo" accept="video/mp4,video/webm,video/ogg,video/quicktime"></label>
+<button type="button" id="camera">Start camera</button>
+<button type="button" id="videoPlay" disabled>Pause video</button>
+<button type="button" id="endStream" disabled>Stop</button>
+<span id="inputStatus" role="status">Sample · Camera off</span>
+</div>
+<div class="photoControls">
+<label class="pick">Choose image<input type="file" id="pickImage" accept="image/png,image/jpeg,image/webp"></label>
+<button id="restore" type="button">Reset sample</button>
+<label><input type="checkbox" id="autoCut" checked> Auto threshold</label>
+<label><input type="checkbox" id="invertMask"> Invert</label>
+<label><input type="checkbox" id="cleanMask" checked> Clean 3 × 3</label>
+<label><input type="checkbox" id="showContours"> Contours</label>
+<button type="button" id="saveMask" disabled>Download PNG ↓</button>
+</div>
+<div class="photoSlider"><label for="cutoff">Threshold</label><input type="range" id="cutoff" min="0" max="255" value="128"><output id="chosen" for="cutoff">128</output></div>
+</fieldset>
+<div class="readouts"><div>Regions<strong id="objectCount">—</strong></div><div>Foreground pixels<strong id="area">—</strong></div><div>Bounding box<strong id="box">—</strong></div></div>
+<p id="photoNote" role="status">Loading the image kernel…</p>
+</div>
+<p class="fine">JPEG, PNG or WebP up to 16 MiB. Images are limited to 1,280 pixels on the longest side. Video previews sample up to 640 pixels at 12 fps. Camera access is opt-in and video only. Stop ends capture. PNG downloads contain the current binary mask. <a href="https://github.com/Bloodstride-Labs/maskstride/blob/main/docs/vision.md">Use the Python API ↗</a></p>
+</section>
+<section class="slice feature" id="demo"><div><div class="tag">02 &nbsp; / &nbsp; Overlap demo</div><h2>Where do the<br>masks agree?</h2><p class="detail">The ivory pixels belong to both masks. Move the prediction to see how intersection over union and Dice change. At zero offset both scores reach one.</p><p class="fine">Computed by the <a href="https://github.com/Bloodstride-Labs/maskstride/blob/main/native/lib.blood">Blood kernel</a> in your browser.</p></div>
+<div class="demo">
+<div class="demohead"><b>Overlap lab</b><small id="engine">Loading Blood…</small></div>
+<div class="stage"><canvas id="scene" width="480" height="272" aria-label="Two segmentation masks. The ivory region is shared by both masks."></canvas>
+<div class="legend"><span>Reference</span><span>Prediction</span><span>Overlap</span></div></div>
+<div class="demofoot"><div class="metrics"><div>IoU <strong id="iou">—</strong></div><div>Dice <strong id="dice">—</strong></div></div>
+<div class="control"><label for="offset">Mask offset <output id="distance">24 px</output></label><input id="offset" type="range" min="0" max="80" value="24" disabled></div></div>
+<p id="notice" role="status">Drag the slider to change the prediction. All calculations run locally.</p>
+</div>
+</section>
+<section class="bench" id="bench">
+<div class="tag">03 &nbsp; / &nbsp; Performance</div>
+<h2>Compare the same inputs.</h2>
+<p class="body">On one Windows laptop, Maskstride 0.3.0 had lower median latency than the OpenCV workflows in 18 of 18 cases. At the 95th percentile, it led in 17. The overlap chart also covers NumPy, packed NumPy, pycocotools and Rust ultrafast-pycocotools. Compare NumPy and Pillow on two image operations below.</p>
+<div class="resultsBand"><div><b>4.65×</b><span>OpenCV time ÷ Maskstride time<br>184 pairs, both inputs raw</span></div><div><b>36.32 ms</b><span>Segmentation of eight photos<br>OpenCV took 47.16 ms</span></div><div><b>3.9%</b><span>Smallest median lead<br>Binary threshold</span></div></div>
+<div class="inputs"><label>Workload<select id="workload"><optgroup label="Mask overlap"><option>COCO8-Seg</option><option value="Single">Single pair</option><option value="Objects">16 × 16 objects</option><option value="Crowded">32 × 32 objects</option><option value="Noise">Dense noise</option></optgroup><optgroup label="Image processing"><option value="segment">Full segmentation</option><option value="measure">Count and box</option><option value="threshold">Binary threshold</option></optgroup></select></label>
+<label id="modeLabel">Preparation<select id="mode"><option value="raw">Both inputs raw</option><option value="prepared">Both inputs prepared</option><option value="tracking">One input prepared</option></select></label>
+<label>Statistic<select id="stat"><option value="0">Median</option><option value="1">95th percentile</option></select></label></div>
+<p id="caption" aria-live="polite"></p>
+<div id="chart" aria-live="polite"></div>
+<p class="note" id="competitorNote"></p>
+<div id="extraComparison" hidden>
+  <h3>Four workflows · separate run</h3>
+  <p class="note">Same eight masks and cutoff where applicable. This run includes all four Python workflows, with conversion and output allocation inside the timer. Compare rows within this chart.</p>
+  <div id="extraChart" aria-live="polite"></div>
+  <p class="note">100 shuffled samples per method · <a href="https://github.com/Bloodstride-Labs/maskstride/blob/main/compare_images.py">Runner ↗</a> · <a href="https://github.com/Bloodstride-Labs/maskstride/blob/main/image-comparison.json">Raw data ↗</a></p>
+</div>
+<p class="note" id="detail"></p>
+<p class="note">Windows x64 · Intel Core i5-13420H · OpenCV 5.1 on one CPU thread · <span id="rounds">30 samples per method</span>. <a id="methodLink" href="https://github.com/Bloodstride-Labs/maskstride/blob/v0.3.0/BENCHMARKS.md">Methods and limitations ↗</a> &nbsp; <a id="dataLink" href="https://github.com/Bloodstride-Labs/maskstride/blob/v0.3.0/results.json">Raw data ↗</a></p>
+</section>
+<aside class="visionResults"><strong>Where the winners change</strong><p>OpenCV finished binary thresholding in 0.609 ms at p95 versus 0.666 ms for Maskstride. The Rust package ultrafast-pycocotools had the best median on the prepared 32 × 32 batch. These CPU measurements exclude file decoding and live camera processing.</p></aside>
+<section id="start"><div class="tag">04 &nbsp; / &nbsp; Quick start</div><h2>From pixels to scores.</h2>
+<p class="body">Install <a href="https://pypi.org/project/maskstride/0.3.0/">from PyPI</a> for Windows or Linux x86-64-v3, get the <a href="https://www.npmjs.com/package/maskstride">WebAssembly package from npm</a> or <a href="https://github.com/Bloodstride-Labs/maskstride#build-from-source">build from source</a>. A nonzero byte marks a foreground pixel. Both masks must have the same height and width.</p>
+<div class="snippet"><div class="demohead"><b>Python · NumPy</b><button id="copy">Copy example</button></div><pre><code id="sample"><span>import</span> numpy <span>as</span> np
+<span>import</span> maskstride <span>as</span> ms
+
+a = np.array([[1, 1], [0, 0]], dtype=np.uint8)
+b = np.array([[0, 1], [1, 0]], dtype=np.uint8)
+
+print(ms.pairwise(a, b))                 <i># [[0.33333333]]</i>
+print(ms.pairwise(a, b, metric="dice"))  <i># [[0.5]]</i></code></pre></div>
+<p class="note">Reuse a batch with <code>ms.pack()</code> or stream the matrix with <code>ms.blocks()</code>. Two empty masks score zero.</p>
+<div class="snippet"><div class="demohead"><b>JavaScript · WebAssembly</b><button id="copyJs">Copy JavaScript</button></div><pre><code id="sampleJs"><span>import</span> { load } <span>from</span> "maskstride";
+
+const overlap = <span>await</span> load();
+const a = Uint8Array.of(1, 1, 0, 0);
+const b = Uint8Array.of(0, 1, 1, 0);
+
+console.log(overlap(a, b));          <i>// 0.3333333333333333</i>
+console.log(overlap(a, b, "dice"));  <i>// 0.5</i></code></pre></div>
+<p class="note">Run <code>npm install maskstride@0.3.0</code> for this version or <code>npm install maskstride</code> for the latest. Save the example as <code>example.mjs</code> and run <code>node example.mjs</code> with Node.js 18+. <a href="https://github.com/Bloodstride-Labs/maskstride/tree/main/wasm">More JavaScript examples ↗</a></p>
+</section>
+</div></main>
+<footer><div class="wrap bar"><a href="https://bloodstride-labs.vercel.app" class="brand" id="labs">Bloodstride Labs ↗</a><a href="https://github.com/Bloodstride-Labs/.github/blob/main/PROJECTS.md">Roadmap ↗</a><a href="https://github.com/Bloodstride-Labs/maskstride/issues">Give feedback ↗</a></div></footer>
+<script type="module" src="./workbench.mjs"></script><script src="./flare.js"></script><script src="./app.js" defer></script>
+</body></html>
