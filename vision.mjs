@@ -141,7 +141,100 @@ export async function loadVision(bytes) {
     return geometry(curve, closed)[1];
   }
 
-  return {cvtColor, threshold, measure, findContours, contourArea, arcLength,
+  function measureComponents(image,connectivity=8) {
+    const {count,labels}=connectedComponents(image,connectivity)
+    if(count>20001)throw RangeError('Too many components for a single report')
+    const {width,height}=image
+    const offset=Math.ceil(labels.byteLength/8)*8
+    const centers=offset+Math.ceil(count*20/8)*8
+    const size=centers+count*16
+    const base=e.blood_alloc(size,16)
+    if(!base)throw RangeError('Allocation failed')
+    try{
+      new Int32Array(e.memory.buffer,base,labels.length).set(labels)
+      if(e.ms_stats(base,labels.length,BigInt(height),BigInt(width),
+                    base+offset,count*5,base+centers,count*2)!==1)throw Error('Component measurement failed')
+      const s=new Int32Array(e.memory.buffer,base+offset,count*5)
+      const c=new Float64Array(e.memory.buffer,base+centers,count*2)
+      return Array.from({length:count-1},(_,i)=>{
+        const id=i+1
+        return {id,area:s[id*5+4],box:[...s.subarray(id*5,id*5+4)],centroid:[c[id*2],c[id*2+1]]}
+      })
+    }finally{e.blood_free(base,size)}
+  }
+
+  function match(history,boxes,threshold) {
+    const n=history.length/8,m=boxes.length/4
+    if(!n)return new Int32Array()
+    const size=4*(history.length+boxes.length+n+m)
+    const base=e.blood_alloc(size,16)
+    if(!base)throw RangeError('Allocation failed')
+    try{
+      const b=base+history.byteLength, out=b+boxes.byteLength
+      new Int32Array(e.memory.buffer,base,history.length).set(history)
+      new Int32Array(e.memory.buffer,b,boxes.length).set(boxes)
+      if(e.ms_associate(base,history.length,b,boxes.length,threshold,out,n+m)!==1)
+        throw RangeError('Invalid association input')
+      return new Int32Array(e.memory.buffer,out,n).slice()
+    }finally{e.blood_free(base,size)}
+  }
+
+  // Keep only two observations per active track. Consumers own the event log.
+  function createTracker({minIoU=.25,maxMissed=1}={}) {
+    if(!Number.isFinite(minIoU)||minIoU<=0||minIoU>1||
+       !Number.isInteger(maxMissed)||maxMissed<0||maxMissed>10000)
+      throw RangeError('Use 0 < minIoU <= 1 and maxMissed from 0 to 10000')
+    let frame=0,serial=1,active=[],closed=false
+    function push(detections) {
+      if(closed)throw Error('Tracker has finished')
+      if(!Array.isArray(detections)||detections.length>1024)throw RangeError('Expected up to 1024 boxes')
+      const boxes=new Int32Array(detections.length*4)
+      for(const [i,box] of detections.entries()){
+        if(!Array.isArray(box)||box.length!==4)throw TypeError('Expected [x,y,width,height]')
+        for(let j=0;j<4;j++){
+          const v=box[j]
+          if(!Number.isInteger(v)||v<(j<2?0:1)||v>2147483647)throw RangeError('Invalid bounding box')
+          boxes[4*i+j]=v
+        }
+      }
+      const history=new Int32Array(active.length*8)
+      active.forEach(({last,previous},i)=>{
+        const a=last.box,b=previous.box
+        history.set([...a,a[0]-b[0],a[1]-b[1],Math.max(1,last.frame-previous.frame),frame-last.frame],i*8)
+      })
+      const picks=match(history,boxes,minIoU)
+      const next=[],events=[],used=new Set()
+      let nextID=serial
+      function observe(i,prior){
+        const id=prior?.id??nextID++
+        const last={frame,box:[...boxes.subarray(i*4,i*4+4)]}
+        next.push({id,last,previous:prior?.last??last})
+        events.push({id,frame,event:prior?'match':'birth',detection:i,box:last.box.slice()})
+        used.add(i)
+      }
+      active.forEach((track,i)=>{
+        if(picks[i]!==-1)observe(picks[i],track)
+        else if(frame-track.last.frame>maxMissed)
+          events.push({id:track.id,frame,event:'exit',lastSeen:track.last.frame})
+        else next.push(track)
+      })
+      for(let i=0;i<detections.length;i++)if(!used.has(i))observe(i)
+      if(next.length>1024)throw RangeError('Active track limit exceeded')
+      active=next
+      serial=nextID
+      frame++
+      return events
+    }
+    function finish(){
+      closed=true
+      const exits=active.map(t=>({id:t.id,frame,event:'exit',lastSeen:t.last.frame}))
+      active=[]
+      return exits
+    }
+    return {push,finish}
+  }
+
+  return {createTracker, measureComponents, cvtColor, threshold, measure, findContours, contourArea, arcLength,
           RETR_EXTERNAL:0, RETR_LIST:1, RETR_CCOMP:2, RETR_TREE:3,
           CHAIN_APPROX_NONE:1, CHAIN_APPROX_SIMPLE:2, erode:a=>filter(a,0), dilate:a=>filter(a,1),
           connectedComponents, COLOR_BGR2GRAY:6, COLOR_RGB2GRAY:7, COLOR_RGBA2GRAY:11,
