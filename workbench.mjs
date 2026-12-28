@@ -122,6 +122,8 @@ function prepare() {
     cleanCanvas.width=width;
     cleanCanvas.height=height;
   }
+  const size=cleanCanvas.width+" × "+cleanCanvas.height+" px";
+  if (el("maskSize").textContent!==size) el("maskSize").textContent=size;
   render();
 }
 

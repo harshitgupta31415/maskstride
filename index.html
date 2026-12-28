@@ -17,8 +17,8 @@
 <body data-view="mask">
 <div class="family" role="navigation" aria-label="Bloodstride projects">
 <a href="https://bloodstride-labs.vercel.app/"><svg aria-hidden="true" viewBox="0 0 20 26"><path fill="#ff4d37" d="M10 0C8 6 1 11 1 17a9 9 0 0018 0C19 11 12 6 10 0Z"/><path fill="#8a0c1c" d="M10 9v15c9-2 8-8 0-15Z"/></svg>Bloodstride Labs</a>
-<a href="https://bloodstride-labs.vercel.app/docs/maskstride/">Docs</a><a href="https://bloodstride-labs.vercel.app/contribute">Contribute</a>
-<select aria-label="Switch project"><option value="https://bloodstride-labs.vercel.app/#projects">All projects</option><option value="https://maskstride.vercel.app/" selected>Maskstride</option><option value="https://framegate.vercel.app/" >Framegate</option><option value="https://windowjoin.vercel.app/" >Windowjoin</option><option value="https://pulse-asgi.vercel.app/" >Pulse ASGI</option><option value="https://bloodstride-labs.vercel.app/runmask" >Runmask</option><option value="https://bloodstride-labs.vercel.app/peakstride" >Peakstride</option><option value="https://bloodstride-labs.vercel.app/bloodframe" >Bloodframe</option></select></div>
+<a href="https://bloodstride-labs.vercel.app/docs/maskstride/">Docs</a><a href="https://bloodstride-labs.vercel.app/contribute?project=maskstride">Contribute</a>
+<select aria-label="Switch project"><option value="https://bloodstride-labs.vercel.app/#projects">All projects</option><option value="https://forgestride.vercel.app/">Forgestride</option><option value="https://pulse-asgi.vercel.app/">Pulse ASGI</option><option value="https://bloodframe.vercel.app/">Bloodframe</option><option value="https://windowjoin.vercel.app/">Windowjoin</option><option value="https://mathstride.vercel.app/">Mathstride</option><option value="https://csvstride.vercel.app/">Csvstride</option><option value="https://jsonstride.vercel.app/">Jsonstride</option><option value="https://textstride.vercel.app/">Textstride</option><option value="https://sheetstride-eta.vercel.app/">Sheetstride</option><option value="https://docstride.vercel.app/">Docstride</option><option value="https://pagestride.vercel.app/">Pagestride</option><option value="https://maskstride.vercel.app/" selected>Maskstride</option><option value="https://runmask.vercel.app/">Runmask</option><option value="https://framegate.vercel.app/">Framegate</option><option value="https://peakstride-two.vercel.app/">Peakstride</option></select></div>
 <header><div class="wrap bar">
 <a class="brand" href="#"><img src="./logo.png" alt="" width="40" height="40">Maskstride</a>
 <nav><a href="#vision">Try it</a><a href="#bench">Benchmarks</a><a href="#start">Get started</a>
@@ -59,7 +59,8 @@
 <label><input type="checkbox" id="invertMask"> Invert</label>
 <label><input type="checkbox" id="cleanMask" checked> Clean 3 × 3</label>
 <label><input type="checkbox" id="showContours"> Contours</label>
-<button type="button" id="saveMask" disabled>Download PNG ↓</button>
+<button type="button" id="saveMask" aria-describedby="maskSize" disabled>Download PNG ↓</button>
+<span id="maskSize" role="status"></span>
 </div>
 <div class="photoSlider"><label for="cutoff">Threshold</label><input type="range" id="cutoff" min="0" max="255" value="128"><output id="chosen" for="cutoff">128</output></div>
 </fieldset>
